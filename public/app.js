@@ -1,94 +1,13 @@
-const lockScreen=document.getElementById("lockScreen");
-const dashboard=document.getElementById("userDashboard");
-const unlockForm=document.getElementById("unlockForm");
-const passwordInput=document.getElementById("passwordInput");
-const unlockError=document.getElementById("unlockError");
-const orb=document.getElementById("voiceOrb");
-const statusLine=document.getElementById("status");
-let memiPassword="";
-let recognition=null;
-let listening=false;
-let lastTap=0;
-let busy=false;
-let conversation=[];
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-
-function say(text){
- if(!("speechSynthesis" in window))return;
- window.speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(text);
- utterance.lang="bn-IN";utterance.rate=1;
- window.speechSynthesis.speak(utterance);
-}
-function setStatus(text){statusLine.textContent=text;}
-async function unlock(password){
- const response=await fetch("/api/unlock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok||!data.ok)throw new Error(data.error||"Password মিলছে না।");
- memiPassword=password;
- lockScreen.hidden=true;
- dashboard.hidden=false;
- say("Yes Boss, বলুন।");
-}
-unlockForm.addEventListener("submit",async event=>{
- event.preventDefault();
- const button=unlockForm.querySelector("button");
- button.disabled=true;unlockError.textContent="";
- try{await unlock(passwordInput.value);passwordInput.value="";}
- catch(error){unlockError.textContent=error.message||"Memi খুলতে সমস্যা হয়েছে।";passwordInput.select();}
- finally{button.disabled=false;}
-});
-async function askMemi(text){
- if(busy)return;
- busy=true;setStatus("Boss, আপনার কথা বুঝছি…");
- try{
-  const messages=[...conversation,{role:"user",content:text}].slice(-12);
-  const response=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json","X-Memi-Password":memiPassword},body:JSON.stringify({messages})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||"AI service এখন পাওয়া যাচ্ছে না।");
-  const reply=String(data.reply||"").trim();
-  if(!reply)throw new Error("Memi কোনো উত্তর পায়নি।");
-  conversation=[...messages,{role:"assistant",content:reply}].slice(-12);
-  say(reply);setStatus("Yes Boss, বলুন।");
- }catch(error){const message="Boss, "+(error.message||"আবার চেষ্টা করুন।");say(message);setStatus(message);}
- finally{busy=false;}
-}
-if(SpeechRecognition){
- recognition=new SpeechRecognition();
- recognition.continuous=true;
- recognition.interimResults=false;
- recognition.maxAlternatives=1;
- recognition.lang="bn-IN";
- recognition.onstart=()=>{orb.classList.add("active");orb.setAttribute("aria-pressed","true");setStatus("Memi শুনছে, Boss…");};
- recognition.onresult=event=>{
-  for(let i=event.resultIndex;i<event.results.length;i++){
-   if(!event.results[i].isFinal)continue;
-   const transcript=event.results[i][0]?.transcript?.trim();
-   if(!transcript||busy)continue;
-   const normalized=transcript.toLowerCase();
-   if(/^(hello memi|হ্যালো মেমি)[.!?।]*$/.test(normalized)){say("Yes Boss, বলুন।");continue;}
-   askMemi(transcript);
-  }
- };
- recognition.onerror=event=>{
-  if(event.error==="not-allowed"||event.error==="service-not-allowed"){
-   listening=false;setStatus("Boss, microphone permission allow করুন।");
-  }else if(event.error==="network"){setStatus("Boss, voice recognition-এর জন্য internet connection দরকার।");}
- };
- recognition.onend=()=>{
-  if(listening){try{recognition.start();}catch{}}
-  else{orb.classList.remove("active");orb.setAttribute("aria-pressed","false");setStatus("Voice control বন্ধ। চালু করতে orb-এ double tap করুন।");}
- };
-}
-function toggleListening(){
- if(!recognition){setStatus("Boss, এই browser voice recognition support করে না। Chrome ব্যবহার করুন।");return;}
- if(listening){listening=false;recognition.stop();return;}
- listening=true;recognition.lang="bn-IN";
- try{recognition.start();}
- catch{listening=false;setStatus("Boss, microphone ব্যস্ত। একটু পরে আবার চেষ্টা করুন।");}
-}
-orb.addEventListener("click",()=>{
- const now=Date.now();
- if(now-lastTap>0&&now-lastTap<450){lastTap=0;toggleListening();}
- else lastTap=now;
-});
+const lockScreen=document.getElementById("lockScreen"),dashboard=document.getElementById("userDashboard"),unlockForm=document.getElementById("unlockForm"),passwordInput=document.getElementById("passwordInput"),unlockError=document.getElementById("unlockError"),orb=document.getElementById("voiceOrb"),statusLine=document.getElementById("status");let memiPassword="",recognition=null,listening=false,lastTap=0,busy=false,conversation=[],speechRun=0;const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+function voiceLanguage(part){if(/[\u0980-\u09FF]/.test(part))return"bn-IN";if(/[\u0900-\u097F]/.test(part))return"hi-IN";return"en-IN"}
+function selectVoice(lang){const all=window.speechSynthesis.getVoices(),base=lang.slice(0,2),matches=all.filter(v=>v.lang&&v.lang.toLowerCase().startsWith(base)),female=matches.filter(v=>/female|woman|zira|samantha|aria|jenny|neerja|heera|google.*(বাংলা|bengali|english)/i.test(v.name));return female.find(v=>/google|natural|neural|premium|enhanced/i.test(v.name))||female[0]||matches.find(v=>/google|natural|neural|premium|enhanced/i.test(v.name))||matches[0]||null}
+function speechParts(text){const sentences=String(text).replace(/\s+/g," ").match(/[^.!?।]+[.!?।]?/g)||[String(text)],out=[];for(const sentence of sentences){const runs=sentence.match(/[\u0980-\u09FF]+(?:[\u0980-\u09FF\s,;:'"()-]*[\u0980-\u09FF])?|[\u0900-\u097F]+(?:[\u0900-\u097F\s,;:'"()-]*[\u0900-\u097F])?|[A-Za-z0-9]+(?:[A-Za-z0-9\s,;:'"()-]*[A-Za-z0-9])?|[^\u0980-\u09FF\u0900-\u097FA-Za-z0-9]+/g)||[sentence];for(const run of runs)if(run.trim())out.push({text:run.trim(),lang:voiceLanguage(run)})}return out}
+function say(text){if(!("speechSynthesis"in window))return;const synth=window.speechSynthesis,run=++speechRun;synth.cancel();const parts=speechParts(text);let index=0;function speakNext(){if(run!==speechRun||index>=parts.length)return;const part=parts[index++],u=new SpeechSynthesisUtterance(part.text),voice=selectVoice(part.lang);u.lang=voice?.lang||part.lang;if(voice)u.voice=voice;u.rate=.94;u.pitch=1.02;u.volume=1;u.onend=()=>{if(run===speechRun&&index<parts.length)setTimeout(speakNext,/[.!?।]$/.test(part.text)?170:75)};u.onerror=()=>{if(run===speechRun&&index<parts.length)speakNext()};synth.speak(u)}if(synth.getVoices().length)speakNext();else setTimeout(()=>{if(run===speechRun&&index===0)speakNext()},350)}
+if("speechSynthesis"in window)window.speechSynthesis.getVoices();
+function setStatus(t){statusLine.textContent=t}
+async function unlock(password){const r=await fetch("/api/unlock",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})}),d=await r.json().catch(()=>({}));if(!r.ok||!d.ok)throw Error(d.error||"Password মিলছে না।");memiPassword=password;lockScreen.hidden=true;dashboard.hidden=false;say("Yes Boss, বলুন।")}
+unlockForm.addEventListener("submit",async e=>{e.preventDefault();const b=unlockForm.querySelector("button");b.disabled=true;unlockError.textContent="";try{await unlock(passwordInput.value);passwordInput.value=""}catch(err){unlockError.textContent=err.message||"Memi খুলতে সমস্যা হয়েছে।";passwordInput.select()}finally{b.disabled=false}});
+async function askMemi(text){if(busy)return;busy=true;setStatus("Boss, আপনার কথা বুঝছি…");try{const messages=[...conversation,{role:"user",content:text}].slice(-12),r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json","X-Memi-Password":memiPassword},body:JSON.stringify({messages})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"AI service এখন পাওয়া যাচ্ছে না।");const reply=String(d.reply||"").trim();if(!reply)throw Error("Memi কোনো উত্তর পায়নি।");conversation=[...messages,{role:"assistant",content:reply}].slice(-12);say(reply);setStatus("Yes Boss, বলুন।")}catch(err){const m="Boss, "+(err.message||"আবার চেষ্টা করুন।");say(m);setStatus(m)}finally{busy=false}}
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;recognition.lang="bn-IN";recognition.onstart=()=>{orb.classList.add("active");orb.setAttribute("aria-pressed","true");setStatus("Memi শুনছে, Boss…")};recognition.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const t=e.results[i][0]?.transcript?.trim();if(!t||busy)continue;if(/^(hello memi|হ্যালো মেমি)[.!?।]*$/i.test(t)){say("Yes Boss, বলুন।");continue}askMemi(t)}};recognition.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){listening=false;setStatus("Boss, microphone permission allow করুন।")}else if(e.error==="network")setStatus("Boss, voice recognition-এর জন্য internet connection দরকার।")};recognition.onend=()=>{if(listening){try{recognition.start()}catch{}}else{orb.classList.remove("active");orb.setAttribute("aria-pressed","false");setStatus("Voice control বন্ধ। চালু করতে orb-এ double tap করুন।")}}}
+function toggleListening(){if(!recognition){setStatus("Boss, এই browser voice recognition support করে না। Chrome ব্যবহার করুন।");return}if(listening){listening=false;recognition.stop();return}listening=true;try{recognition.start()}catch{listening=false;setStatus("Boss, microphone ব্যস্ত। একটু পরে আবার চেষ্টা করুন।")}}
+orb.addEventListener("click",()=>{const n=Date.now();if(n-lastTap>0&&n-lastTap<450){lastTap=0;toggleListening()}else lastTap=n});
