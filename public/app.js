@@ -1,3 +1,38 @@
+let memiPassword = "";
+const lockScreen = document.getElementById("lockScreen");
+const appShell = document.querySelector(".app-shell");
+const unlockForm = document.getElementById("unlockForm");
+const passwordInput = document.getElementById("passwordInput");
+const unlockError = document.getElementById("unlockError");
+
+unlockForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const password = passwordInput.value;
+  if (!password) return;
+  const button = unlockForm.querySelector("button");
+  button.disabled = true;
+  unlockError.textContent = "";
+  try {
+    const response = await fetch("/api/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.ok) throw new Error(data.error || "Incorrect password.");
+    memiPassword = password;
+    passwordInput.value = "";
+    lockScreen.hidden = true;
+    appShell.hidden = false;
+    document.getElementById("status").textContent = "Yes Boss, বলুন।";
+  } catch (error) {
+    unlockError.textContent = error.message || "Unable to unlock Memi.";
+    passwordInput.select();
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const $ = (id) => document.getElementById(id);
 const micButton = $("micButton");
 const statusLine = $("status");
@@ -82,7 +117,7 @@ async function sendMessage(rawText, fromVoice = false) {
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Memi-Password": memiPassword },
       body: JSON.stringify({ messages })
     });
     const data = await response.json().catch(() => ({}));
