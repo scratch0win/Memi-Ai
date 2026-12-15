@@ -5,11 +5,11 @@ body{margin:0;min-height:100vh;min-height:100svh;background:radial-gradient(elli
 button,input{font:inherit}
 button{cursor:pointer}
 .dashboard{width:100%;min-height:100vh;min-height:100svh;display:grid;place-items:center;overflow:hidden}
-.voice-orb{position:relative;display:block;width:min(94vw, min(78svh, 620px));aspect-ratio:1;margin:0;padding:0;border:0;background:transparent;border-radius:50%;filter:drop-shadow(0 0 30px #633aff55);transition:transform .25s,filter .25s;touch-action:manipulation}
-.voice-orb svg{display:block;width:100%;height:100%;overflow:visible}
-.voice-orb:focus-visible{outline:2px solid #c1aaff;outline-offset:8px}
-.voice-orb.active{transform:scale(1.035);filter:drop-shadow(0 0 42px #b844ffbb) drop-shadow(0 0 28px #25dfff88)}
-.voice-orb.active svg{animation:orbFloat 3.5s ease-in-out infinite}
+.voice-orb{position:relative;display:grid;place-items:center;width:168px;height:168px;margin:0;padding:0;border:0;background:transparent;border-radius:50%;filter:drop-shadow(0 0 22px #cbd5e155);transition:transform .25s,filter .25s;touch-action:manipulation}
+.voice-orb:focus-visible{outline:2px solid #e2e8f0;outline-offset:8px}
+.voice-orb.active{transform:scale(1.04);filter:drop-shadow(0 0 30px #e2e8f088)}
+.particles-orb{width:168px;height:168px;display:grid;place-items:center}
+.particles-orb canvas{display:block;width:168px;height:168px}
 .lock-screen{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 50% 45%,#20204a 0%,#0c1020 48%,#080b16 82%)}
 .lock-card{width:min(78vw,420px);aspect-ratio:1/1;min-width:270px;max-height:78svh;border:1px solid #ffffff20;border-radius:30px;background:linear-gradient(145deg,#171d35ed,#0e1428f5);box-shadow:0 28px 90px #0008,inset 0 1px #ffffff18;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;gap:30px;backdrop-filter:blur(18px)}
 .lock-brand{display:flex;align-items:center;gap:10px;color:var(--text);font:800 25px system-ui,sans-serif;letter-spacing:-1px}
@@ -22,5 +22,5 @@ button{cursor:pointer}
 .unlock-button:disabled{opacity:.65;cursor:wait}
 .unlock-error{min-height:18px;margin:0;color:#ff9aab;font-size:12px;text-align:center}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@keyframes orbFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
