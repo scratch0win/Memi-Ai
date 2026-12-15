@@ -10,7 +10,18 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <main class="app-shell">
+  <section id="lockScreen" class="lock-screen" aria-label="Memi secure access">
+    <div class="lock-card">
+      <div class="lock-brand"><span class="brand-mark">M</span><span>memi<span class="brand-ai">.ai</span></span></div>
+      <form id="unlockForm" class="unlock-form">
+        <label class="sr-only" for="passwordInput">Password</label>
+        <input id="passwordInput" class="password-input" type="password" autocomplete="current-password" aria-label="Password" required>
+        <button class="unlock-button" type="submit">UNLOCK</button>
+        <p id="unlockError" class="unlock-error" role="alert" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+  <main class="app-shell" hidden>
     <header class="topbar">
       <a class="brand" href="/" aria-label="Memi AI home">
         <span class="brand-mark">M</span><span>memi<span class="brand-ai">.ai</span></span>
