@@ -1,46 +1,16 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#08051b">
-  <meta name="description" content="Memi AI — your voice-first assistant.">
-  <title>Memi AI — Voice Control</title>
-  <link rel="stylesheet" href="/style.css">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08051b">
+<title>Memi AI</title><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-  <section id="lockScreen" class="lock-screen" aria-label="Memi secure access">
-    <div class="lock-card">
-      <div class="lock-brand"><span class="brand-mark">M</span><span>memi<span class="brand-ai">.ai</span></span></div>
-      <form id="unlockForm" class="unlock-form">
-        <label class="sr-only" for="passwordInput">Password</label>
-        <input id="passwordInput" class="password-input" type="password" autocomplete="current-password" aria-label="Password" required>
-        <button class="unlock-button" type="submit">UNLOCK</button>
-        <p id="unlockError" class="unlock-error" role="alert" aria-live="polite"></p>
-      </form>
-    </div>
-  </section>
-
-  <main id="userDashboard" class="dashboard" hidden>
-    <header class="dashboard-header">
-      <div class="brand"><span class="brand-mark">M</span><span>MEMI<span class="brand-ai">.AI</span></span></div>
-      <label class="language-wrap" for="language">VOICE
-        <select id="language" aria-label="Voice language">
-          <option value="bn-IN">বাংলা</option>
-          <option value="en-IN">English</option>
-          <option value="hi-IN">हिन्दी</option>
-        </select>
-      </label>
-    </header>
-
-    <section class="voice-home" aria-label="Memi voice control">
-      <p class="greeting">YOUR PERSONAL AI ASSISTANT</p>
-      <h1>Yes Boss<span>.</span></h1>
-      <p class="subheading">Memi is ready for your command.</p>
-
-      <button id="voiceOrb" class="voice-orb" type="button" aria-label="Double tap to activate voice control" aria-pressed="false">
-        <svg viewBox="0 0 420 420" role="img" aria-label="Glowing blue purple and pink wireframe orb">
+<section id="lockScreen" class="lock-screen" aria-label="Memi secure access">
+<div class="lock-card"><div class="lock-brand"><span class="brand-mark">M</span><span>memi<span class="brand-ai">.ai</span></span></div>
+<form id="unlockForm" class="unlock-form"><label class="sr-only" for="passwordInput">Password</label><input id="passwordInput" class="password-input" type="password" autocomplete="current-password" aria-label="Password" required><button class="unlock-button" type="submit">UNLOCK</button><p id="unlockError" class="unlock-error" role="alert"></p></form></div>
+</section>
+<main id="userDashboard" class="dashboard" hidden>
+<button id="voiceOrb" class="voice-orb" type="button" aria-label="Double tap to activate or stop Memi voice control" aria-pressed="false"><svg viewBox="0 0 420 420" role="img" aria-label="Glowing blue purple and pink wireframe orb">
           <defs>
             <radialGradient id="orbFill" cx="42%" cy="35%" r="68%">
               <stop offset="0" stop-color="#17215c" stop-opacity=".08"/>
@@ -68,26 +38,8 @@
           <g fill="#bbaaff" opacity=".55">
             <circle cx="54" cy="93" r="2"/><circle cx="83" cy="45" r="1.5"/><circle cx="338" cy="57" r="2"/><circle cx="380" cy="110" r="1.5"/><circle cx="397" cy="260" r="2"/><circle cx="333" cy="375" r="1.5"/><circle cx="92" cy="349" r="2"/><circle cx="28" cy="238" r="1.5"/>
           </g>
-        </svg>
-        <span class="orb-center" aria-hidden="true"></span>
-      </button>
-
-      <p id="status" class="status" role="status" aria-live="polite">Double-tap the orb to start listening</p>
-      <p class="tap-hint">DOUBLE TAP TO ACTIVATE · DOUBLE TAP AGAIN TO STOP</p>
-
-      <div class="conversation-panel">
-        <div class="panel-heading"><span>VOICE ACTIVITY</span><button id="clearButton" type="button">CLEAR</button></div>
-        <div id="conversation" class="conversation" aria-live="polite"><p class="empty-state">Your commands and Memi's replies will appear here.</p></div>
-      </div>
-      <form id="messageForm" class="message-form">
-        <label class="sr-only" for="messageInput">Type a message</label>
-        <input id="messageInput" type="text" maxlength="2000" placeholder="Type a message…" autocomplete="off">
-        <button type="submit" aria-label="Send message">SEND</button>
-      </form>
-      <p class="privacy-note">Voice listening works while this screen stays active. Background listening and phone controls require the Memi Android app and system permissions.</p>
-    </section>
-    <footer>MEMI AI <span>•</span> YOUR VOICE, YOUR CONTROL</footer>
-  </main>
-  <script src="/app.js" defer></script>
-</body>
-</html>
+        </svg></button>
+<p id="status" class="sr-only" role="status" aria-live="polite">Memi is ready.</p>
+</main>
+<script src="/app.js" defer></script>
+</body></html>
