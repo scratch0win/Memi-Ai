@@ -1,9 +1,10 @@
 let memiPassword = "";
 const lockScreen = document.getElementById("lockScreen");
-const appShell = document.querySelector(".app-shell");
+const dashboard = document.getElementById("userDashboard");
 const unlockForm = document.getElementById("unlockForm");
 const passwordInput = document.getElementById("passwordInput");
 const unlockError = document.getElementById("unlockError");
+const $ = (id) => document.getElementById(id);
 
 unlockForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -23,8 +24,9 @@ unlockForm.addEventListener("submit", async (event) => {
     memiPassword = password;
     passwordInput.value = "";
     lockScreen.hidden = true;
-    appShell.hidden = false;
-    document.getElementById("status").textContent = "Yes Boss, বলুন।";
+    dashboard.hidden = false;
+    $("status").textContent = "Yes Boss, বলুন। Double-tap the orb to activate.";
+    speak("Yes Boss, বলুন।");
   } catch (error) {
     unlockError.textContent = error.message || "Unable to unlock Memi.";
     passwordInput.select();
@@ -33,52 +35,65 @@ unlockForm.addEventListener("submit", async (event) => {
   }
 });
 
-const $ = (id) => document.getElementById(id);
-const micButton = $("micButton");
+const orb = $("voiceOrb");
 const statusLine = $("status");
 const conversation = $("conversation");
 const messageInput = $("messageInput");
 const languageSelect = $("language");
-const voiceModeButton = $("voiceMode");
-
 let recognition = null;
-let voiceMode = true;
+let listeningWanted = false;
 let isListening = false;
-let history = [];
 let requestBusy = false;
+let lastTapAt = 0;
+let voiceMode = true;
+let history = [];
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
-  recognition.continuous = false;
+  recognition.continuous = true;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   recognition.onstart = () => {
     isListening = true;
-    micButton.classList.add("listening");
-    statusLine.textContent = "Listening… speak now";
+    orb.classList.add("active");
+    orb.setAttribute("aria-pressed", "true");
+    statusLine.textContent = "Memi is listening, Boss…";
   };
   recognition.onresult = (event) => {
-    const spoken = event.results?.[0]?.[0]?.transcript?.trim();
-    if (spoken) sendMessage(spoken, true);
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (!event.results[i].isFinal) continue;
+      const spoken = event.results[i][0]?.transcript?.trim();
+      if (spoken) handleVoiceCommand(spoken);
+    }
   };
   recognition.onerror = (event) => {
-    const messages = {
-      "not-allowed": "Microphone permission was not granted. You can type instead.",
-      "no-speech": "I didn't hear anything. Tap the mic and try again.",
-      "network": "Speech recognition needs an internet connection. You can type instead."
-    };
-    statusLine.textContent = messages[event.error] || "Voice input stopped. Please try again.";
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+      listeningWanted = false;
+      statusLine.textContent = "Boss, microphone permission দিন।";
+    } else if (event.error === "network") {
+      statusLine.textContent = "Boss, voice recognition needs an internet connection.";
+    } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      statusLine.textContent = "Boss, voice input stopped. Double-tap to try again.";
+    }
   };
   recognition.onend = () => {
     isListening = false;
-    micButton.classList.remove("listening");
-    if (statusLine.textContent === "Listening… speak now") statusLine.textContent = "Tap the microphone to speak";
+    if (listeningWanted) {
+      try { recognition.start(); }
+      catch { window.setTimeout(() => {
+        if (listeningWanted && !isListening) {
+          try { recognition.start(); } catch {}
+        }
+      }, 500); }
+    } else {
+      orb.classList.remove("active");
+      orb.setAttribute("aria-pressed", "false");
+      statusLine.textContent = "Voice control is off. Double-tap the orb to start.";
+    }
   };
 } else {
-  micButton.disabled = true;
-  micButton.title = "Voice recognition is not supported in this browser";
-  statusLine.textContent = "Voice recognition is not supported here. You can type a message.";
+  statusLine.textContent = "Boss, this browser does not support voice recognition. Try Chrome or type below.";
 }
 
 function addMessage(role, text) {
@@ -88,7 +103,7 @@ function addMessage(role, text) {
   item.className = "message " + role;
   const label = document.createElement("span");
   label.className = "speaker";
-  label.textContent = role === "user" ? "YOU" : "MEMI";
+  label.textContent = role === "user" ? "BOSS" : "MEMI";
   const body = document.createElement("span");
   body.textContent = text;
   item.append(label, body);
@@ -105,15 +120,67 @@ function speak(text) {
   window.speechSynthesis.speak(utterance);
 }
 
-async function sendMessage(rawText, fromVoice = false) {
+function answerBoss(text) {
+  addMessage("assistant", text);
+  speak(text);
+  statusLine.textContent = listeningWanted ? "Listening for your next command, Boss…" : "Ready, Boss.";
+}
+
+function toggleVoiceControl() {
+  if (!recognition) {
+    statusLine.textContent = "Boss, voice recognition is not supported in this browser.";
+    return;
+  }
+  if (listeningWanted) {
+    listeningWanted = false;
+    recognition.stop();
+    return;
+  }
+  listeningWanted = true;
+  recognition.lang = languageSelect.value;
+  statusLine.textContent = "Starting voice control…";
+  try { recognition.start(); }
+  catch {
+    listeningWanted = false;
+    statusLine.textContent = "Boss, microphone is busy. Please try again.";
+  }
+}
+
+orb.addEventListener("click", () => {
+  const now = Date.now();
+  if (now - lastTapAt < 420) {
+    lastTapAt = 0;
+    toggleVoiceControl();
+  } else {
+    lastTapAt = now;
+  }
+});
+
+async function handleVoiceCommand(spoken) {
+  addMessage("user", spoken);
+  const normalized = spoken.toLowerCase().replace(/[.,!?]/g, "").trim();
+
+  if (/^(hello memi|হ্যালো মেমি|হ্যালো মেমি)$/.test(normalized)) {
+    answerBoss("Yes Boss, বলুন।");
+    return;
+  }
+
+  if (/(camera|ক্যামেরা|कैमरा|photo|ছবি তোলো|ভিডিও রেকর্ড|video record|whatsapp|হোয়াটসঅ্যাপ)/i.test(normalized)) {
+    answerBoss("Boss, এই ফোনের Camera বা WhatsApp সরাসরি নিয়ন্ত্রণ করতে Memi-এর Native Android App এবং প্রয়োজনীয় system permission লাগবে। এই ওয়েব ড্যাশবোর্ড এখনো ওই কাজটি করতে পারে না।");
+    return;
+  }
+
+  await sendMessage(spoken, true, true);
+}
+
+async function sendMessage(rawText, fromVoice = false, alreadyDisplayed = false) {
   const text = String(rawText || "").trim();
   if (!text || requestBusy) return;
   requestBusy = true;
-  addMessage("user", text);
+  if (!alreadyDisplayed) addMessage("user", text);
   messageInput.value = "";
-  statusLine.textContent = "Memi is thinking…";
+  statusLine.textContent = "Memi is thinking, Boss…";
   const messages = [...history, { role: "user", content: text }].slice(-12);
-
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
@@ -126,27 +193,17 @@ async function sendMessage(rawText, fromVoice = false) {
     if (!answer) throw new Error("Memi returned an empty answer. Please try again.");
     addMessage("assistant", answer);
     history = [...messages, { role: "assistant", content: answer }].slice(-12);
-    statusLine.textContent = "Ready when you are";
+    statusLine.textContent = listeningWanted ? "Listening for your next command, Boss…" : "Ready, Boss.";
     if (fromVoice || voiceMode) speak(answer);
   } catch (error) {
     const friendly = error.message || "Something went wrong. Please try again.";
-    addMessage("assistant", friendly);
+    addMessage("assistant", "Boss, " + friendly);
     statusLine.textContent = friendly;
+    if (fromVoice) speak("Boss, " + friendly);
   } finally {
     requestBusy = false;
   }
 }
-
-micButton.addEventListener("click", () => {
-  if (!recognition || requestBusy) return;
-  if (isListening) {
-    recognition.stop();
-    return;
-  }
-  recognition.lang = languageSelect.value;
-  try { recognition.start(); }
-  catch { statusLine.textContent = "Voice input is busy. Please wait a moment."; }
-});
 
 $("messageForm").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -158,17 +215,10 @@ $("clearButton").addEventListener("click", () => {
   conversation.replaceChildren();
   const empty = document.createElement("p");
   empty.className = "empty-state";
-  empty.textContent = "Your conversation will appear here.";
+  empty.textContent = "Your commands and Memi's replies will appear here.";
   conversation.appendChild(empty);
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  statusLine.textContent = "Conversation cleared";
-});
-
-voiceModeButton.addEventListener("click", () => {
-  voiceMode = !voiceMode;
-  voiceModeButton.textContent = "Voice mode: " + (voiceMode ? "On" : "Off");
-  voiceModeButton.setAttribute("aria-pressed", String(voiceMode));
-  if (!voiceMode && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  statusLine.textContent = listeningWanted ? "Listening, Boss…" : "Ready, Boss.";
 });
 
 languageSelect.addEventListener("change", () => {
