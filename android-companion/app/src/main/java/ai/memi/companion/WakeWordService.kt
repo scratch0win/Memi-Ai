@@ -82,7 +82,7 @@ class WakeWordService : Service(), RecognitionListener {
             recognizer?.startListening(intent)
         } catch (_: Exception) {
             listening = false
-            handler.postDelayed({ startRecognizer() }, 1800)
+            finishListeningSession()
         }
     }
 
@@ -99,20 +99,31 @@ class WakeWordService : Service(), RecognitionListener {
             updateNotification("Memi heard you. Tap this notification to open the assistant.")
             handler.postDelayed({ wakeShown = false }, 5000)
         }
-        handler.postDelayed({ startRecognizer() }, 500)
+        finishListeningSession()
     }
 
     override fun onError(error: Int) {
         listening = false
-        handler.postDelayed({ startRecognizer() }, if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 2000 else 1200)
+        finishListeningSession()
     }
     override fun onReadyForSpeech(params: Bundle?) {}
     override fun onBeginningOfSpeech() {}
     override fun onRmsChanged(rmsdB: Float) {}
     override fun onBufferReceived(buffer: ByteArray?) {}
-    override fun onEndOfSpeech() { listening = false }
+    override fun onEndOfSpeech() { /* Wait for final results; never restart the microphone automatically. */ }
     override fun onPartialResults(partialResults: Bundle?) {}
     override fun onEvent(eventType: Int, params: Bundle?) {}
+
+    private fun finishListeningSession() {
+        listening = false
+        handler.removeCallbacksAndMessages(null)
+        try { recognizer?.cancel() } catch (_: Exception) {}
+        try { recognizer?.destroy() } catch (_: Exception) {}
+        recognizer = null
+        getSharedPreferences("memi_companion", MODE_PRIVATE).edit().putBoolean("wake_listening", false).apply()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
 
     private fun updateNotification(message: String) {
         val openApp = PendingIntent.getActivity(
