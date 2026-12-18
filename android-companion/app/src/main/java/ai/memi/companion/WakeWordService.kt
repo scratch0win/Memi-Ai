@@ -119,11 +119,16 @@ class WakeWordService : Service(), RecognitionListener {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val stopIntent = PendingIntent.getService(
+            this, 1, Intent(this, WakeWordService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Memi voice wake is on")
             .setContentText(message)
             .setContentIntent(openApp)
+            .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopIntent)
             .setOngoing(true)
             .build()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
