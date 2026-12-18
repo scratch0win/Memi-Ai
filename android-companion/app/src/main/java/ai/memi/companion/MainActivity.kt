@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.webkit.WebChromeClient
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -32,8 +33,43 @@ class MainActivity : Activity() {
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    view?.evaluateJavascript(
+                        """
+                        (function() {
+                          if (typeof window.toggleListening !== 'function' || window.__memiNativeToggleInstalled) return;
+                          window.__memiNativeToggleInstalled = true;
+                          window.toggleListening = function() {
+                            try {
+                              var result = window.MemiAndroid.toggleWakeListening();
+                              var orb = document.getElementById('voiceOrb');
+                              var status = document.getElementById('status');
+                              if (result === 'started') {
+                                if (orb) { orb.classList.add('active'); orb.setAttribute('aria-pressed', 'true'); }
+                                if (status) status.textContent = 'Memi wake listening is ON. Say “Hey Memi”.';
+                              } else if (result === 'stopped') {
+                                if (orb) { orb.classList.remove('active'); orb.setAttribute('aria-pressed', 'false'); }
+                                if (status) status.textContent = 'Memi microphone listening is OFF.';
+                              } else if (result === 'permission') {
+                                if (status) status.textContent = 'Please allow microphone permission, then double tap again.';
+                              } else if (status) {
+                                status.textContent = 'Could not change microphone listening state.';
+                              }
+                            } catch (e) {
+                              var status = document.getElementById('status');
+                              if (status) status.textContent = 'Native microphone control is unavailable.';
+                            }
+                          };
+                        })();
+                        """.trimIndent(),
+                        null
+                    )
+                }
+            }
             webChromeClient = WebChromeClient()
+            addJavascriptInterface(MemiJavascriptBridge(), "MemiAndroid")
             setBackgroundColor(android.graphics.Color.rgb(8, 5, 27))
         }
         setContentView(FrameLayout(this).apply { addView(webView) })
@@ -43,7 +79,7 @@ class MainActivity : Activity() {
         if (!prefs.getBoolean("wake_prompt_seen", false)) {
             AlertDialog.Builder(this)
                 .setTitle("Enable Memi voice wake?")
-                .setMessage("If enabled, Memi uses the microphone in a visible foreground service and listens for “Hey Memi” or “Memi” while the screen is off. Android will show an ongoing notification. Speech recognition availability and battery restrictions vary by device.")
+                .setMessage("Allow microphone access so you can double-tap Memi’s orb to turn wake listening on or off. When listening is on, Android shows an ongoing notification. Speech recognition availability and battery restrictions vary by device.")
                 .setNegativeButton("Not now") { _, _ -> prefs.edit().putBoolean("wake_prompt_seen", true).apply() }
                 .setPositiveButton("Continue") { _, _ ->
                     prefs.edit().putBoolean("wake_prompt_seen", true).apply()
@@ -56,22 +92,47 @@ class MainActivity : Activity() {
     private fun requestWakePermission() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioRequest)
-        } else startWakeService()
+        } else Toast.makeText(this, "Microphone is ready. Double-tap Memi's orb to start or stop listening.", Toast.LENGTH_LONG).show()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == audioRequest && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            startWakeService()
+            Toast.makeText(this, "Microphone allowed. Double-tap Memi's orb to start or stop listening.", Toast.LENGTH_LONG).show()
         } else Toast.makeText(this, "Microphone permission is needed for voice wake.", Toast.LENGTH_LONG).show()
     }
 
-    private fun startWakeService() {
+    private fun startWakeService(): Boolean {
         val intent = Intent(this, WakeWordService::class.java)
-        try {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+            prefs.edit().putBoolean("wake_listening", true).apply()
+            true
         } catch (_: Exception) {
             Toast.makeText(this, "Could not start background voice wake. Check Android permissions and battery settings.", Toast.LENGTH_LONG).show()
+            false
+        }
+    }
+
+    private fun stopWakeService() {
+        val intent = Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_STOP)
+        try { startService(intent) } catch (_: Exception) { stopService(Intent(this, WakeWordService::class.java)) }
+        prefs.edit().putBoolean("wake_listening", false).apply()
+    }
+
+    private inner class MemiJavascriptBridge {
+        @JavascriptInterface
+        fun toggleWakeListening(): String {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread { requestWakePermission() }
+                return "permission"
+            }
+            return if (prefs.getBoolean("wake_listening", false)) {
+                stopWakeService()
+                "stopped"
+            } else {
+                if (startWakeService()) "started" else "error"
+            }
         }
     }
 
