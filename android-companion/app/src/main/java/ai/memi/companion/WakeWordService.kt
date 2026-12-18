@@ -32,6 +32,15 @@ class WakeWordService : Service(), RecognitionListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val stopIntent = PendingIntent.getService(
+            this, 1, Intent(this, WakeWordService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val openApp = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -41,6 +50,7 @@ class WakeWordService : Service(), RecognitionListener {
             .setContentTitle("Memi voice wake is on")
             .setContentText("Listening for “Hey Memi” or “Memi”. Tap to open Memi.")
             .setContentIntent(openApp)
+            .addAction(android.R.drawable.ic_media_pause, "Stop listening", stopIntent)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .build()
@@ -137,5 +147,6 @@ class WakeWordService : Service(), RecognitionListener {
     companion object {
         const val CHANNEL_ID = "memi_voice_wake"
         const val NOTIFICATION_ID = 4107
+        const val ACTION_STOP = "ai.memi.companion.action.STOP_WAKE"
     }
 }
